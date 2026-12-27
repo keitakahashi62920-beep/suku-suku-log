@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# すくすくログ：記録機能
+Figmaの03 履歴・04 ミルク入力・05 おむつ交換入力・06 エラー・10 成長記録をNext.js App Router + TypeScript + MAMP MySQLで実装。課題用の suku-suku-log に記録機能を組み込みました。既存DBおよび別課題 samurai-store は変更していません。
 
-## Getting Started
+## 起動（Mac／ローカルのみ）
+1. MAMPを起動。WebStart → Tools → phpMyAdmin。前回のSQLでDBを作成済みならこのステップは不要。未作成なら同梱schema.sqlを実行。既存テーブルは変更しません。
+2. ターミナルで `cd ~/suku-suku-log` を実行。
+3. npm install
+4. `.env.local` がまだない場合のみ `cp .env.example .env.local` を実行。
+5. .env.local を開き、MAMPの実際のホスト・ポート・ユーザー・パスワードとDB名を設定。SESSION_SECRET は openssl rand -hex 32 で生成した値に変更。DEMO_PASSWORDは自分で12文字以上の強いパスワードに変更（サンプル値は使用不可）。
+6. デモが必要な場合だけ `npm run seed:demo`（架空のデモユーザーと子どもを作る。既存デモは変更しない。会員登録画面を使うなら不要。）
+7. `npm run dev -- --port 3001`（別課題が3000番を使用中でも起動できる）
+8. http://127.0.0.1:3001 （ポートを変えた場合はターミナル表示URL）を開く。新規登録から会員登録し、子どもの初期登録を行う。既にデモを作成した場合は demo@example.test と設定したDEMO_PASSWORDでログイン。
 
-First, run the development server:
+## 確認すること
+- ミルク120mLを保存→履歴に表示→再読み込みして残る。
+- 0、空欄、小数、10000mLは保存できない。
+- おむつは時刻だけを保存→履歴に表示。
+- 成長記録 6.2kg・64.5cm → 履歴に表示→再読み込み。
+- 保存せずに戻ると記録は追加されない。
+- 別の子どものIDを指定した未許可APIは403。ログインなしは401。
+- 記録日時はJSTのDATETIMEとして保存。今後別のタイムゾーンへ展開する場合はUTCで統一する設計を検討。
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## コード構成
+- app/records.tsx：記録画面、入力検証、履歴、前回の記録、子ども選択
+- app/api/records/route.ts：記録一覧・作成API（KidMembersで権限確認、プレースホルダでSQLインジェクション対策）
+- lib/db.ts：MySQL接続
+- lib/validate.ts：サーバー入力検証
+- app/api/session/route.ts、lib/session.ts：ログインと署名付きHttpOnlyセッション
+- app/api/register/route.ts：会員登録（bcrypt、メール重複拒否、登録後ログイン）
+- app/api/kids/route.ts：子どもの初期登録（KidsとKidMembersをトランザクションで作成）
+- public/figma：元Figma SVGアセット（ローカル保存）
+- schema.sql：未作成時のDB定義。既存テーブルのマイグレーションではありません。
+- scripts/seed-demo.mjs：架空のデモデータ
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+写真・家族招待・2人目以降の子ども追加・ミルク量目安・メール本人確認は今回の対象外（ボタンは未実装表示）。実際のお子さまの個人情報での運用・Heroku公開はまだ行わないでください。公開前にメール本人確認・パスワード再設定・セッション失効・登録/ログイン試行制限・アカウント管理・HTTPS・DBユーザー最小権限・CSRF・データ削除方針・バックアップ等を整備してください。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 検証済み
+MAMP同梱MySQL 8.0.44の独立テストDBとNext.js 16.5.3で、SQL・TypeScript・ビルド・Lintを確認。
+APIから正常記録、無効量(0/10000/小数/NULL)、不正日付、負の成長値、未認証、別の子どもへのアクセス拒否、履歴再取得、ログアウトを検証。
+390px幅のChromeでログイン→ミルク入力エラー→正常保存→再読み込み→おむつ入力→成長記録まで確認済み。独立テスト時には既存のMAMP DBを変更していません。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+会員登録の追加検証（独立DB）：入力不備・メール重複・パスワード確認・自動ログイン、再読み込み後の子どもの初期登録、未来日／存在しない日付の拒否、子どもの同時二重登録拒否、ミルク記録保存・再ログイン・他人の記録へのアクセス拒否を確認済み。パスワードはbcryptハッシュだけが保存され、管理者権限は付与されません。
