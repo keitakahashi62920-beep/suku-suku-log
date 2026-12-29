@@ -5,13 +5,21 @@ import { assertSessionConfigured, response, sameOrigin, setSession } from "@/lib
 import { validEmail, validName, validPassword } from "@/lib/validate";
 
 export async function POST(req: Request) {
-  if (!sameOrigin(req)) return response({ error: "不正なリクエストです。" }, 403);
+  if (!sameOrigin(req)) {
+    return response({ error: "不正なリクエストです。" }, 403);
+  }
   let input;
-  try { input = await req.json(); } catch { return response({ error: "入力内容を確認してください。" }, 400); }
+  try {
+    input = await req.json();
+  } catch {
+    return response({ error: "入力内容を確認してください。" }, 400);
+  }
   if (!validName(input?.name) || !validEmail(input?.email) || !validPassword(input?.password)) {
     return response({ error: "名前、メールアドレス、パスワードを確認してください（8文字以上・UTF-8で72バイト以下）。" }, 400);
   }
-  if (input.password !== input.confirmPassword) return response({ error: "パスワードが一致していません。" }, 400);
+  if (input.password !== input.confirmPassword) {
+    return response({ error: "パスワードが一致していません。" }, 400);
+  }
   try {
     assertSessionConfigured();
     const hash = await bcrypt.hash(input.password, 12);

@@ -1,2 +1,5 @@
 import Records from "./records";
-export default function Page() { return <Records />; }
+
+export default function Page() {
+  return <Records />;
+}
